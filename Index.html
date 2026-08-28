@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบบริหารจัดการซากเคลมและซาก Return</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SheetJS for Excel Exports -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Custom Tailwind Configuration -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              50: '#f2f5fa',
+              100: '#e1e8f2',
+              200: '#c8d6e7',
+              300: '#a2bcda',
+              400: '#759cca',
+              500: '#537eb8',
+              600: '#40659f',
+              700: '#345283',
+              800: '#2e456d',
+              900: '#233350',
+              950: '#1b2438',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600;1,700&display=swap');
+    body {
+      font-family: 'Sarabun', sans-serif;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 z-50 flex flex-col items-center justify-center text-white transition-opacity duration-300">
+    <div class="bg-white text-slate-900 p-8 rounded-xl shadow-2xl flex flex-col items-center max-w-xs w-full">
+      <div class="relative w-16 h-16 mb-4">
+        <div class="absolute inset-0 rounded-full border-4 border-slate-200"></div>
+        <div class="absolute inset-0 rounded-full border-4 border-navy-700 border-t-transparent animate-spin"></div>
+      </div>
+      <p class="font-semibold text-lg mb-1 text-navy-800">กำลังเชื่อมต่อข้อมูล...</p>
+      <p class="text-xs text-slate-500 text-center">ระบบกำลังดึงข้อมูลเรียลไทม์จาก Google Sheets กรุณารอสักครู่</p>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header class="bg-navy-950 text-white shadow-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Logo / Title -->
+        <div class="flex items-center space-x-3">
+          <div class="bg-gradient-to-tr from-navy-500 to-navy-700 p-2 rounded-lg text-white shadow-md">
+            <i class="fa-solid fa-boxes-packing text-xl"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">ระบบบริหารจัดการซากเคลมและ Return</h1>
+            <p class="text-[10px] text-navy-300 uppercase tracking-widest font-medium hidden sm:block">Professional & Executive Dashboard</p>
+          </div>
+        </div>
+
+        <!-- Global Search Bar in Header -->
+        <div class="flex-1 max-w-md mx-4 sm:mx-8 relative">
+          <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <i class="fa-solid fa-magnifying-glass text-slate-400 text-sm"></i>
+          </div>
+          <input type="text" id="globalSearchInput" 
+                 class="block w-full pl-9 pr-4 py-1.5 bg-navy-900/50 border border-navy-800 text-white placeholder-navy-300 text-sm rounded-lg focus:outline-none focus:bg-navy-900 focus:border-navy-500 focus:ring-1 focus:ring-navy-500 transition" 
+                 placeholder="ค้นหาด่วนด้วย เลขที่บิล... (กด Enter หรือพิมพ์เพื่อค้น)">
+        </div>
+
+        <!-- Sync Button -->
+        <div class="flex items-center space-x-2">
+          <button onclick="reloadData()" class="bg-navy-800 hover:bg-navy-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1.5 transition shadow border border-navy-700">
+            <i class="fa-solid fa-rotate-right" id="syncIcon"></i>
+            <span class="hidden sm:inline">ซิงก์ข้อมูล</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION TABS -->
+  <nav class="bg-white border-b border-slate-200 sticky top-16 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex space-x-8 overflow-x-auto scrollbar-thin">
+        <button onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="nav-tab active py-4 px-1 border-b-2 border-navy-700 font-semibold text-sm text-navy-800 flex items-center space-x-2 whitespace-nowrap transition-all">
+          <i class="fa-solid fa-chart-pie text-base"></i>
+          <span>📊 Overview Dashboard</span>
+        </button>
+        <button onclick="switchTab('masterdata')" id="tabBtn-masterdata" class="nav-tab py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-navy-700 hover:border-slate-300 flex items-center space-x-2 whitespace-nowrap transition-all">
+          <i class="fa-solid fa-list-check text-base"></i>
+          <span>📋 รายละเอียดงานทั้งหมด</span>
+        </button>
+        <button onclick="switchTab('claims')" id="tabBtn-claims" class="nav-tab py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-navy-700 hover:border-slate-300 flex items-center space-x-2 whitespace-nowrap transition-all">
+          <i class="fa-solid fa-box text-base"></i>
+          <span>📦 ซากเคลม</span>
+        </button>
+        <button onclick="switchTab('returns')" id="tabBtn-returns" class="nav-tab py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-navy-700 hover:border-slate-300 flex items-center space-x-2 whitespace-nowrap transition-all">
+          <i class="fa-solid fa-right-left-arrows text-base"></i>
+          <span>🔄 ซาก Return</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- GLOBAL FILTER BAR (Collapsible / Accordion style) -->
+  <section class="bg-white border-b border-slate-200 py-3 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between cursor-pointer" onclick="toggleFilterCollapse()">
+        <div class="flex items-center space-x-2 text-navy-950 font-bold text-xs uppercase tracking-wider">
+          <i class="fa-solid fa-filter"></i>
+          <span>ตัวกรองข้อมูล (Global Slicers)</span>
+          <span id="activeFiltersBadge" class="hidden bg-navy-100 text-navy-800 text-[10px] px-2 py-0.5 rounded-full"></span>
+        </div>
+        <div class="text-slate-400 text-sm">
+          <i class="fa-solid fa-chevron-up" id="filterCollapseIcon"></i>
+        </div>
+      </div>
+      
+      <!-- Filter Controls Grid -->
+      <div id="filterControls" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-3 transition-all duration-300">
+        <!-- DC Filter -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">DC ที่ทำให้เกิดเหตุ</label>
+          <select id="filterDc" onchange="applyFilters()" class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+            <option value="">ทั้งหมด</option>
+          </select>
+        </div>
+        
+        <!-- Date Range -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">วันที่เริ่มต้น - สิ้นสุด</label>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="date" id="filterStartDate" onchange="applyFilters()" class="block w-full border border-slate-300 rounded-lg py-1.5 px-2 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" placeholder="เริ่ม">
+            <input type="date" id="filterEndDate" onchange="applyFilters()" class="block w-full border border-slate-300 rounded-lg py-1.5 px-2 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" placeholder="สิ้นสุด">
+          </div>
+        </div>
+
+        <!-- Bill Type -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">ประเภทบิล</label>
+          <select id="filterBillType" onchange="applyFilters()" class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+            <option value="">ทั้งหมด</option>
+            <option value="Normal">Normal</option>
+            <option value="Cold Chain">Cold Chain</option>
+          </select>
+        </div>
+
+        <!-- Work Status -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 mb-1">สถานะงาน (ซากเคลม)</label>
+          <select id="filterStatus" onchange="applyFilters()" class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+            <option value="">ทั้งหมด</option>
+            <option value="WAITING_SALVAGE">รอติดตามซาก</option>
+            <option value="WAITING_EMP_RETURN_OR_DESTROY">รอส่งคืนพนักงาน/รอทำลาย</option>
+            <option value="DUE_DESTRUCTION">ครบกำหนดทำลาย</option>
+            <option value="WAITING_RETURN_PENDING">รอคืนซาก (> 2000 บาท)</option>
+            <option value="DESTROYED">ทำลายซากแล้ว</option>
+            <option value="RETURNED_TO_EMP">ส่งคืนพนักงานแล้ว</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN CONTENT AREA -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- 📊 VIEW: DASHBOARD -->
+    <div id="view-dashboard" class="tab-view space-y-6">
+      
+      <!-- Stats Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <!-- Card 1: เคสทั้งหมด -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5 flex items-center space-x-4">
+          <div class="bg-navy-100 text-navy-800 p-3 rounded-lg">
+            <i class="fa-solid fa-folder-open text-2xl"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">เคสทั้งหมดในระบบ</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1" id="stat-total-cases">0</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">บิลประเภท Normal ในชีท DATA</p>
+          </div>
+        </div>
+
+        <!-- Card 2: รอติดตามซาก -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5 flex items-center space-x-4">
+          <div class="bg-amber-100 text-amber-800 p-3 rounded-lg">
+            <i class="fa-solid fa-clock text-2xl"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">รอติดตามซาก</p>
+            <div class="flex items-baseline space-x-2 mt-1">
+              <span class="text-2xl font-bold text-slate-900" id="stat-waiting-salvage">0</span>
+              <span class="text-xs font-semibold text-rose-600 hidden" id="stat-waiting-overdue-container">
+                (เกินกำหนด <span id="stat-waiting-overdue">0</span>)
+              </span>
+            </div>
+            <p class="text-[10px] text-slate-500 mt-0.5">ภายในกำหนด 7 วันพิจารณาเคลม</p>
+          </div>
+        </div>
+
+        <!-- Card 3: ครบกำหนดทำลาย -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5 flex items-center space-x-4">
+          <div class="bg-rose-100 text-rose-800 p-3 rounded-lg">
+            <i class="fa-solid fa-trash-can text-2xl"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">ครบกำหนดทำลาย</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1" id="stat-due-destruction">0</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">เคลมส่งพระราม 9 หรืออายุซากเกินกำหนด</p>
+          </div>
+        </div>
+
+        <!-- Card 4: รอส่งคืนพนักงาน -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5 flex items-center space-x-4">
+          <div class="bg-emerald-100 text-emerald-800 p-3 rounded-lg">
+            <i class="fa-solid fa-user-check text-2xl"></i>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">รอส่งคืนพนักงาน</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1" id="stat-waiting-emp-return">0</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">รอส่งคืนพนักงาน/รอทำลาย</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Section Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Chart 1: มูลค่าเคลมแยกตาม DC -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-navy-950 uppercase tracking-wider flex items-center space-x-2">
+              <i class="fa-solid fa-chart-bar text-navy-600"></i>
+              <span>มูลค่าเคลมสะสมแยกตาม DC (บาท)</span>
+            </h3>
+          </div>
+          <div class="h-80 w-full flex items-center justify-center">
+            <canvas id="chartClaimsByDc"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: สัดส่วนจำนวนซากตามสถานะ -->
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-sm font-bold text-navy-950 uppercase tracking-wider flex items-center space-x-2">
+              <i class="fa-solid fa-chart-pie text-navy-600"></i>
+              <span>สัดส่วนจำนวนเคสแยกตามสถานะซาก</span>
+            </h3>
+          </div>
+          <div class="h-80 w-full flex items-center justify-center">
+            <canvas id="chartSalvageStatus"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Search / Global Slices Dashboard Panel -->
+      <div class="bg-navy-900 text-white rounded-xl shadow p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+        <div class="space-y-1 text-center md:text-left">
+          <h3 class="text-base font-bold">ระบบสืบค้นข้อมูลรวดเร็ว (Instant Search Desk)</h3>
+          <p class="text-xs text-navy-300">ค้นหาเลขที่บิลได้ทันทีจากข้อมูลกว่าร้อยเรคคอร์ด ระบบจะเปิดหน้ารายละเอียดและบันทึกข้อมูลอัตโนมัติ</p>
+        </div>
+        <div class="w-full md:w-auto flex flex-col sm:flex-row gap-2">
+          <input type="text" id="deskSearchInput" 
+                 class="px-4 py-2 bg-navy-800 border border-navy-700 rounded-lg text-sm placeholder-navy-400 focus:outline-none focus:border-navy-500 w-full sm:w-64" 
+                 placeholder="กรอกเลขที่บิลเพื่อค้นด่วน...">
+          <button onclick="triggerDeskSearch()" 
+                  class="bg-navy-600 hover:bg-navy-500 text-white px-5 py-2 rounded-lg text-sm font-bold flex items-center justify-center space-x-1.5 shadow transition">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>ค้นหาบิล</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 📋 VIEW: ALL MASTER DATA -->
+    <div id="view-masterdata" class="tab-view hidden space-y-4">
+      <div class="bg-white rounded-xl shadow border border-slate-100 p-4">
+        <!-- Controls row -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+          <div class="flex items-center space-x-2">
+            <h3 class="text-sm font-bold text-navy-950 uppercase tracking-wider">รายการข้อมูลรายละเอียดงานทั้งหมด (DATA & Return)</h3>
+            <span id="masterdata-count" class="bg-navy-100 text-navy-800 text-xs px-2 py-0.5 rounded-full font-bold">0 รายการ</span>
+          </div>
+          
+          <!-- Search Bar for this table -->
+          <div class="flex w-full sm:w-auto items-center space-x-2">
+            <div class="relative flex-1 sm:w-64">
+              <input type="text" id="masterSearchInput" oninput="drawMasterTable()" 
+                     class="block w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" 
+                     placeholder="ค้นหาเลขบิลประจำตาราง...">
+              <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 text-xs">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </div>
+            </div>
+            
+            <!-- Export buttons -->
+            <button onclick="exportTable('master', 'xlsx')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-excel"></i>
+              <span class="hidden sm:inline">Excel</span>
+            </button>
+            <button onclick="exportTable('master', 'csv')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-csv"></i>
+              <span class="hidden sm:inline">CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Responsive Container -->
+        <div class="overflow-x-auto scrollbar-thin border border-slate-100 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs text-left" id="masterTable">
+            <thead class="bg-slate-100 text-slate-700 uppercase tracking-wider font-semibold">
+              <tr>
+                <th scope="col" class="px-3 py-3 text-center">ลำดับ</th>
+                <th scope="col" class="px-3 py-3">เลขที่เคลม</th>
+                <th scope="col" class="px-3 py-3">เลขที่บิล</th>
+                <th scope="col" class="px-3 py-3">ประเภทบิล</th>
+                <th scope="col" class="px-3 py-3">DC Incident</th>
+                <th scope="col" class="px-3 py-3">วันที่เคลม/วันที่เอกสาร</th>
+                <th scope="col" class="px-3 py-3 text-right">มูลค่า (บาท)</th>
+                <th scope="col" class="px-3 py-3">แหล่งที่มา</th>
+                <th scope="col" class="px-3 py-3">สถานะของบิล</th>
+                <th scope="col" class="px-3 py-3 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white" id="masterTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 📦 VIEW: CLAIM SALVAGE MANAGEMENT -->
+    <div id="view-claims" class="tab-view hidden space-y-4">
+      <!-- Info Header -->
+      <div class="bg-white rounded-xl shadow border border-slate-100 p-4">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+          <div class="flex items-center space-x-2">
+            <h3 class="text-sm font-bold text-navy-950 uppercase tracking-wider">ระบบจัดการสถานะซากเคลม (Claim Salvage Management)</h3>
+            <span id="claims-count" class="bg-navy-100 text-navy-800 text-xs px-2 py-0.5 rounded-full font-bold">0 รายการ</span>
+          </div>
+
+          <!-- Search & Export -->
+          <div class="flex w-full sm:w-auto items-center space-x-2">
+            <div class="relative flex-1 sm:w-64">
+              <input type="text" id="claimsSearchInput" oninput="drawClaimsTable()" 
+                     class="block w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" 
+                     placeholder="ค้นหาเลขบิลประจำตาราง...">
+              <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 text-xs">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </div>
+            </div>
+            
+            <button onclick="exportTable('claims', 'xlsx')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-excel"></i>
+              <span class="hidden sm:inline">Excel</span>
+            </button>
+            <button onclick="exportTable('claims', 'csv')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-csv"></i>
+              <span class="hidden sm:inline">CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Alert context -->
+        <div class="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded-lg text-xs mb-4 flex items-start space-x-2">
+          <i class="fa-solid fa-circle-info text-sm mt-0.5"></i>
+          <div>
+            <p class="font-semibold">เงื่อนไขระบบจัดการซากเคลม (DATA - เฉพาะประเภทบิล Normal เท่านั้น):</p>
+            <ul class="list-disc pl-4 mt-1 space-y-0.5">
+              <li>ใช้วันที่ "วันที่พิจารณาเคลม" เป็นวันเริ่มต้น หากยังไม่ระบุเลขบิลรับกลับจะอยู่ในสถานะ "รอติดตามซาก"</li>
+              <li>กำหนดส่งคืนซากใน 7 วัน มีระบบเตือน/Badge สีส้มกระพริบเมื่อใกล้ครบกำหนดวันที่ 5-7 และขึ้นเตือนสีแดงเข้มเมื่อเกิน 7 วัน</li>
+              <li>หากมูลค่าไม่เกิน 2,000 บาท: เมื่อระบุเลขที่บิลรับกลับ 13 หลัก สถานะจะเปลี่ยนเป็น "รอส่งคืนพนักงาน/รอทำลาย" (หรือ "ครบกำหนดทำลาย" หากเอกสารหักเงินระบุ ส่งพระราม 9)</li>
+              <li>หากมูลค่าเกิน 2,000 บาท: ต้องระบุ "กำหนดวันที่ส่งคืนซาก" และสถานะเป็น "รอคืนซาก" จนกว่าจะถึงวันที่ระบุไว้ เมื่อถึง/เกินกำหนดจะเปลี่ยนเป็น "ครบกำหนดทำลาย"</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="overflow-x-auto scrollbar-thin border border-slate-100 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs text-left" id="claimsTable">
+            <thead class="bg-slate-100 text-slate-700 uppercase tracking-wider font-semibold">
+              <tr>
+                <th scope="col" class="px-3 py-3 text-center">ลำดับ</th>
+                <th scope="col" class="px-3 py-3">เลขที่เคลม</th>
+                <th scope="col" class="px-3 py-3">เลขที่บิล</th>
+                <th scope="col" class="px-3 py-3">พิจารณาเคลม (วันที่)</th>
+                <th scope="col" class="px-3 py-3 text-right">มูลค่ายืนยัน</th>
+                <th scope="col" class="px-3 py-3">เอกสารหักเงิน</th>
+                <th scope="col" class="px-3 py-3">บิลรับกลับ / วันรับกลับ</th>
+                <th scope="col" class="px-3 py-3">สถานะซากเคลม</th>
+                <th scope="col" class="px-3 py-3 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white" id="claimsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 🔄 VIEW: RETURN SALVAGE MANAGEMENT -->
+    <div id="view-returns" class="tab-view hidden space-y-4">
+      <!-- Metrics Panels -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">จำนวนบิล Return ทั้งหมด</p>
+            <p class="text-xl font-bold text-slate-900 mt-1" id="stat-return-total">0</p>
+          </div>
+          <div class="bg-navy-50 text-navy-800 p-3 rounded-lg">
+            <i class="fa-solid fa-clipboard text-xl"></i>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow border border-slate-100 p-4 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">บิลที่นำรับเข้าเคลียร์</p>
+            <p class="text-xl font-bold text-slate-900 mt-1" id="stat-return-received">0</p>
+          </div>
+          <div class="bg-emerald-50 text-emerald-800 p-3 rounded-lg">
+            <i class="fa-solid fa-box-open text-xl"></i>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Table -->
+      <div class="bg-white rounded-xl shadow border border-slate-100 p-4">
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 mb-4">
+          <div class="flex items-center space-x-2">
+            <h3 class="text-sm font-bold text-navy-950 uppercase tracking-wider">ข้อมูลติดตามซากจากหน้ารายงาน 'ซาก Return'</h3>
+            <span id="returns-count" class="bg-navy-100 text-navy-800 text-xs px-2 py-0.5 rounded-full font-bold">0 รายการ</span>
+          </div>
+
+          <!-- Search & Export -->
+          <div class="flex w-full sm:w-auto items-center space-x-2">
+            <div class="relative flex-1 sm:w-64">
+              <input type="text" id="returnsSearchInput" oninput="drawReturnsTable()" 
+                     class="block w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-slate-50 focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" 
+                     placeholder="ค้นหาเลขบิลประจำตาราง...">
+              <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-slate-400 text-xs">
+                <i class="fa-solid fa-magnifying-glass"></i>
+              </div>
+            </div>
+            
+            <button onclick="exportTable('returns', 'xlsx')" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-excel"></i>
+              <span class="hidden sm:inline">Excel</span>
+            </button>
+            <button onclick="exportTable('returns', 'csv')" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center space-x-1 transition shadow">
+              <i class="fa-solid fa-file-csv"></i>
+              <span class="hidden sm:inline">CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto scrollbar-thin border border-slate-100 rounded-lg">
+          <table class="min-w-full divide-y divide-slate-200 text-xs text-left" id="returnsTable">
+            <thead class="bg-slate-100 text-slate-700 uppercase tracking-wider font-semibold">
+              <tr>
+                <th scope="col" class="px-3 py-3 text-center">ลำดับ</th>
+                <th scope="col" class="px-3 py-3">เลขที่นำฝาก</th>
+                <th scope="col" class="px-3 py-3">เลขที่บิล</th>
+                <th scope="col" class="px-3 py-3">ปัญหาหลัก/ปัญหาย่อย</th>
+                <th scope="col" class="px-3 py-3">DC ที่เกิดเหตุ</th>
+                <th scope="col" class="px-3 py-3">วันที่บิล / วันที่เอกสาร</th>
+                <th scope="col" class="px-3 py-3 text-center">อายุ (วัน)</th>
+                <th scope="col" class="px-3 py-3">สถานะติดตามซาก</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 bg-white" id="returnsTableBody">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: EDIT/UPDATE CLAIM SALVAGE -->
+  <div id="editClaimModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col">
+      <!-- Modal Header -->
+      <div class="bg-navy-950 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-pen-to-square text-base text-navy-300"></i>
+          <span class="font-bold text-sm">บันทึกความคืบหน้าซากเคลม</span>
+        </div>
+        <button onclick="closeClaimModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="px-6 py-5 space-y-4 flex-1 overflow-y-auto max-h-[80vh] scrollbar-thin">
+        <input type="hidden" id="editRowNumber">
+        
+        <!-- Summary Info Grid -->
+        <div class="grid grid-cols-2 gap-4 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
+          <div>
+            <p class="text-slate-400">เลขที่เคลม</p>
+            <p class="font-bold text-slate-800" id="editClaimNo">-</p>
+          </div>
+          <div>
+            <p class="text-slate-400">เลขที่บิล</p>
+            <p class="font-bold text-slate-800" id="editBillNo">-</p>
+          </div>
+          <div>
+            <p class="text-slate-400">วันที่พิจารณาเคลม</p>
+            <p class="font-bold text-slate-800" id="editApproveDate">-</p>
+          </div>
+          <div>
+            <p class="text-slate-400">มูลค่ายืนยันเคลม</p>
+            <p class="font-bold text-slate-800 text-navy-700" id="editClaimValue">-</p>
+          </div>
+          <div class="col-span-2 border-t border-slate-200 pt-2 mt-1">
+            <p class="text-slate-400">เอกสารหักเงิน</p>
+            <p class="font-bold text-slate-800" id="editDeductDoc">-</p>
+          </div>
+        </div>
+
+        <hr class="border-slate-100">
+
+        <!-- Form fields -->
+        <form id="claimUpdateForm" class="space-y-4" onsubmit="submitClaimUpdate(event)">
+          <!-- Row 1: วันที่รับกลับ & เลขบิลรับกลับ -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">วันที่รับกลับ</label>
+              <input type="date" id="formDateReceived" 
+                     class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">เลขที่บิลรับกลับ (13 หลักเท่านั้น)</label>
+              <input type="text" id="formBillReceived" maxlength="13" 
+                     class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" 
+                     placeholder="กรอกตัวเลข 13 หลัก">
+              <span id="billReceivedError" class="text-[10px] text-rose-600 hidden font-semibold mt-0.5">กรุณากรอกตัวเลขให้ครบ 13 หลัก</span>
+            </div>
+          </div>
+
+          <!-- Row 2: กำหนดวันที่ส่งคืนซาก (แสดงเฉพาะกรณี มูลค่าเกิน 2000 และเป็นส่งพระราม 9) -->
+          <div id="formScheduledReturnContainer" class="hidden">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">กำหนดวันที่ส่งคืนซาก</label>
+            <input type="date" id="formScheduledReturnDate" 
+                   class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+            <p class="text-[10px] text-slate-500 mt-1">วันที่เริ่มมีผลเปลี่ยนสถานะเป็นครบกำหนดทำลายอัตโนมัติ</p>
+          </div>
+
+          <!-- Row 3: การจัดการซาก & เลขบิลส่งคืนพนักงาน (แสดงเฉพาะเมื่อสถานะเป็นครบกำหนดทำลาย หรือมีการระบุบิลรับกลับแล้ว) -->
+          <div id="formDisposalContainer" class="space-y-4 border-t border-slate-100 pt-4 hidden">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">การจัดการซาก</label>
+              <select id="formSalvageAction" onchange="toggleEmpBillInput()" 
+                      class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition">
+                <option value="">-- เลือกรายการจัดการซาก --</option>
+                <option value="ทำลาย">ทำลาย</option>
+                <option value="ส่งซากคืนพนักงาน">ส่งซากคืนพนักงาน</option>
+              </select>
+            </div>
+            
+            <div id="formEmpBillContainer" class="hidden">
+              <label class="block text-xs font-semibold text-slate-500 mb-1">เลขที่บิลส่งคืนพนักงาน (13 หลักเท่านั้น)</label>
+              <input type="text" id="formEmpBillNo" maxlength="13" 
+                     class="block w-full border border-slate-300 rounded-lg py-1.5 px-3 bg-slate-50 text-xs focus:ring-1 focus:ring-navy-500 focus:border-navy-500 transition" 
+                     placeholder="กรอกตัวเลข 13 หลักสำหรับส่งคืนพนักงาน">
+              <span id="empBillError" class="text-[10px] text-rose-600 hidden font-semibold mt-0.5">กรุณากรอกตัวเลขให้ครบ 13 หลัก</span>
+            </div>
+          </div>
+
+          <!-- Alert message dynamically generated based on values -->
+          <div id="formStatusPreview" class="bg-navy-50 border border-navy-100 text-navy-800 p-3 rounded-lg text-[11px] font-semibold flex items-center space-x-2">
+            <i class="fa-solid fa-eye text-sm"></i>
+            <span>ตัวอย่างสถานะคำนวณ: <span id="formStatusPreviewLabel" class="underline">รอติดตามซาก</span></span>
+          </div>
+
+          <!-- Actions -->
+          <div class="flex items-center justify-end space-x-2 border-t border-slate-100 pt-4">
+            <button type="button" onclick="closeClaimModal()" 
+                    class="px-4 py-2 border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 text-xs font-bold rounded-lg transition">
+              ยกเลิก
+            </button>
+            <button type="submit" 
+                    class="px-5 py-2 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-lg transition shadow">
+              <i class="fa-solid fa-floppy-disk mr-1"></i> บันทึกข้อมูล
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GLOBAL SEARCH DETAIL VIEW -->
+  <div id="globalSearchModal" class="fixed inset-0 bg-slate-900/60 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col">
+      <!-- Modal Header -->
+      <div class="bg-navy-950 text-white px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-magnifying-glass text-base text-navy-300"></i>
+          <span class="font-bold text-sm">ผลการค้นหาด่วนเลขที่บิล</span>
+        </div>
+        <button onclick="closeGlobalSearchModal()" class="text-slate-400 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="px-6 py-5 space-y-4 overflow-y-auto max-h-[85vh] scrollbar-thin text-xs" id="globalSearchResultContent">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-slate-500 text-[10px] sm:text-xs">
+      <p class="font-medium">© 2026 ระบบบริหารจัดการซากเคลมและ Return - สงวนลิขสิทธิ์</p>
+      <p class="mt-1 sm:mt-0 flex items-center space-x-1">
+        <i class="fa-solid fa-circle text-[8px] text-emerald-500 animate-ping"></i>
+        <span class="font-semibold text-slate-600">เชื่อมต่อคลังข้อมูลเรียลไทม์สำเร็จ</span>
+      </p>
+    </div>
+  </footer>
+
+  <!-- CORE SCRIPTS -->
+  <script>
+    // Global data structures
+    window.appData = {
+      claims: [],
+      returns: [],
+      dcs: []
+    };
+    
+    // Filter values
+    window.currentFilters = {
+      dc: '',
+      startDate: '',
+      endDate: '',
+      billType: '',
+      status: '',
+      search: ''
+    };
+    
+    // Active View Tab
+    window.currentTab = 'dashboard';
+    
+    // Chart instances
+    let chart1Instance = null;
+    let chart2Instance = null;
+
+    // Load data upon window opening
+    window.onload = function() {
+      reloadData();
+      
+      // Setup desk search on enter
+      document.getElementById('deskSearchInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          triggerDeskSearch();
+        }
+      });
+
+      // Setup global search input in header to submit on Enter
+      document.getElementById('globalSearchInput').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          triggerGlobalSearch();
+        }
+      });
+      
+      // Bind live validation checks to form bill fields
+      document.getElementById('formBillReceived').addEventListener('input', function() {
+        validateBillInput('formBillReceived', 'billReceivedError');
+        updateFormStatusPreview();
+      });
+      document.getElementById('formEmpBillNo').addEventListener('input', function() {
+        validateBillInput('formEmpBillNo', 'empBillError');
+      });
+      document.getElementById('formDateReceived').addEventListener('change', updateFormStatusPreview);
+      document.getElementById('formScheduledReturnDate').addEventListener('change', updateFormStatusPreview);
+      document.getElementById('formSalvageAction').addEventListener('change', updateFormStatusPreview);
+    };
+
+    // Toggle filter collapse
+    function toggleFilterCollapse() {
+      const controls = document.getElementById('filterControls');
+      const icon = document.getElementById('filterCollapseIcon');
+      if (controls.classList.contains('hidden')) {
+        controls.classList.remove('hidden');
+        icon.className = 'fa-solid fa-chevron-up';
+      } else {
+        controls.classList.add('hidden');
+        icon.className = 'fa-solid fa-chevron-down';
+      }
+    }
+
+    // Call backend to reload data
+    function reloadData() {
+      showLoading(true);
+      const syncIcon = document.getElementById('syncIcon');
+      if (syncIcon) syncIcon.classList.add('animate-spin');
+      
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onDataLoaded)
+          .withFailureHandler(onLoadError)
+          .getWorkspaceData();
+      } else {
+        // Fallback mockup data for local rendering/testing
+        console.warn("Google script environment not detected. Running mockup simulation.");
+        simulateMockupData();
+      }
+    }
+
+    // Handle loaded data
+    function onDataLoaded(response) {
+      showLoading(false);
+      const syncIcon = document.getElementById('syncIcon');
+      if (syncIcon) syncIcon.classList.remove('animate-spin');
+      
+      if (!response || !response.success) {
+        alert("เกิดข้อผิดพลาดในการโหลดข้อมูล: " + (response ? response.error : "ไม่ได้รับการตอบสนองจากเซิร์ฟเวอร์"));
+        return;
+      }
+      
+      window.appData.claims = response.claims || [];
+      window.appData.returns = response.returns || [];
+      window.appData.dcs = response.dcs || [];
+      
+      // Populate DC filter
+      populateDcFilter(window.appData.dcs);
+      
+      // Refresh views
+      applyFilters();
+    }
+
+    function onLoadError(error) {
+      showLoading(false);
+      const syncIcon = document.getElementById('syncIcon');
+      if (syncIcon) syncIcon.classList.remove('animate-spin');
+      alert("ไม่สามารถติดต่อ Google Apps Script ได้: " + (error.message || error));
+    }
+
+    // Populate DC filter options
+    function populateDcFilter(dcs) {
+      const select = document.getElementById('filterDc');
+      // Clear previous, keep first option
+      select.innerHTML = '<option value="">ทั้งหมด</option>';
+      dcs.forEach(dc => {
+        const opt = document.createElement('option');
+        opt.value = dc;
+        opt.textContent = dc;
+        select.appendChild(opt);
+      });
+    }
+
+    // Filter triggers
+    function applyFilters() {
+      // Collect values
+      window.currentFilters.dc = document.getElementById('filterDc').value;
+      window.currentFilters.startDate = document.getElementById('filterStartDate').value;
+      window.currentFilters.endDate = document.getElementById('filterEndDate').value;
+      window.currentFilters.billType = document.getElementById('filterBillType').value;
+      window.currentFilters.status = document.getElementById('filterStatus').value;
+      
+      // Show active filters badge
+      let activeCount = 0;
+      if (window.currentFilters.dc) activeCount++;
+      if (window.currentFilters.startDate || window.currentFilters.endDate) activeCount++;
+      if (window.currentFilters.billType) activeCount++;
+      if (window.currentFilters.status) activeCount++;
+      
+      const badge = document.getElementById('activeFiltersBadge');
+      if (activeCount > 0) {
+        badge.textContent = activeCount + " ฟิลเตอร์";
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+      
+      // Redraw everything
+      updateDashboardData();
+      drawMasterTable();
+      drawClaimsTable();
+      drawReturnsTable();
+    }
+
+    // Helper: Filter records according to global filters
+    function getFilteredClaims() {
+      return window.appData.claims.filter(item => {
+        // DC filter (check dc1, dc2, dc3)
+        if (window.currentFilters.dc) {
+          const dc = window.currentFilters.dc;
+          if (item.dc1 !== dc && item.dc2 !== dc && item.dc3 !== dc) return false;
+        }
+        
+        // Date range filter (filter by วันที่พิจารณาเคลม)
+        if (window.currentFilters.startDate) {
+          if (!item.claimApproveDate || item.claimApproveDate < window.currentFilters.startDate) return false;
+        }
+        if (window.currentFilters.endDate) {
+          if (!item.claimApproveDate || item.claimApproveDate > window.currentFilters.endDate) return false;
+        }
+        
+        // Bill type filter
+        if (window.currentFilters.billType) {
+          if (item.billType !== window.currentFilters.billType) return false;
+        }
+        
+        // Status code filter
+        if (window.currentFilters.status) {
+          const st = getClaimStatus(item);
+          if (window.currentFilters.status === 'WAITING_SALVAGE') {
+            if (st.code !== 'WAITING_SALVAGE' && st.code !== 'WAITING_SALVAGE_NEAR_DUE' && st.code !== 'WAITING_SALVAGE_OVERDUE') return false;
+          } else if (window.currentFilters.status === 'WAITING_EMP_RETURN_OR_DESTROY') {
+            if (st.code !== 'WAITING_EMP_RETURN_OR_DESTROY' && st.code !== 'WAITING_EMP_RETURN_BILL') return false;
+          } else if (window.currentFilters.status === 'DUE_DESTRUCTION') {
+            if (st.code !== 'DUE_DESTRUCTION' && st.code !== 'DUE_DESTRUCTION_EMP_PENDING') return false;
+          } else {
+            if (st.code !== window.currentFilters.status) return false;
+          }
+        }
+        
+        return true;
+      });
+    }
+
+    function getFilteredReturns() {
+      return window.appData.returns.filter(item => {
+        // DC Filter (incidentDc, sourceDc, destDc)
+        if (window.currentFilters.dc) {
+          const dc = window.currentFilters.dc;
+          if (item.incidentDc !== dc && item.sourceDc !== dc && item.destDc !== dc) return false;
+        }
+        
+        // Date range filter (filter by วันที่เอกสาร)
+        if (window.currentFilters.startDate) {
+          if (!item.docDate || item.docDate < window.currentFilters.startDate) return false;
+        }
+        if (window.currentFilters.endDate) {
+          if (!item.docDate || item.docDate > window.currentFilters.endDate) return false;
+        }
+        
+        // Bill type (returns don't strictly have bill type matching claims, but we can bypass or match if they do)
+        // Generally returns are distinct, but we filter if there is type.
+        
+        return true;
+      });
+    }
+
+    // STATE MACHINE: Calculate dynamic claim salvage status
+    function getClaimStatus(claim) {
+      const claimApproveDate = claim.claimApproveDate;
+      const claimValue = claim.claimValue;
+      const deductDoc = claim.deductDoc;
+      const dateReceived = claim.dateReceived;
+      const billReceived = claim.billReceived;
+      const scheduledReturnDate = claim.scheduledReturnDate;
+      const salvageAction = claim.salvageAction;
+      const empBillNo = claim.empBillNo;
+      
+      if (!claimApproveDate) {
+        return { code: "PENDING_APPROVAL", label: "รอพิจารณาเคลม", badgeClass: "bg-gray-100 text-slate-600 border border-slate-200" };
+      }
+      
+      // Check if received is validated
+      const isReceived = billReceived && /^\d{13}$/.test(billReceived);
+      
+      if (!isReceived) {
+        // Not received back yet. Count days since claimApproveDate
+        const approve = new Date(claimApproveDate);
+        approve.setHours(0,0,0,0);
+        const today = new Date();
+        today.setHours(0,0,0,0);
+        
+        const diffTime = today.getTime() - approve.getTime();
+        const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+        
+        if (diffDays >= 5 && diffDays <= 7) {
+          return { code: "WAITING_SALVAGE_NEAR_DUE", label: "รอติดตามซาก (ใกล้ครบกำหนด " + diffDays + " วัน)", badgeClass: "bg-orange-100 text-orange-800 animate-pulse border border-orange-300" };
+        } else if (diffDays > 7) {
+          return { code: "WAITING_SALVAGE_OVERDUE", label: "รอติดตามซาก (เกินกำหนด " + diffDays + " วัน)", badgeClass: "bg-rose-100 text-rose-800 border border-rose-300 font-bold" };
+        } else {
+          return { code: "WAITING_SALVAGE", label: "รอติดตามซาก", badgeClass: "bg-sky-100 text-sky-800 border border-sky-200" };
+        }
+      }
+      
+      // Received!
+      const isRama9 = (deductDoc === "ส่งพระราม 9");
+      
+      if (claimValue <= 2000) {
+        // 2.1 Under condition (1 - 2,000 Baht)
+        if (isRama9) {
+          // Send Rama 9: complete due for destruction immediately
+          if (salvageAction === "ทำลาย") {
+            return { code: "DESTROYED", label: "ทำลายซากแล้ว", badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-300" };
+          } else if (salvageAction === "ส่งซากคืนพนักงาน") {
+            if (empBillNo && /^\d{13}$/.test(empBillNo)) {
+              return { code: "RETURNED_TO_EMP", label: "ส่งคืนพนักงานแล้ว", badgeClass: "bg-indigo-100 text-indigo-800 border border-indigo-300" };
+            } else {
+              return { code: "DUE_DESTRUCTION_EMP_PENDING", label: "ครบกำหนดทำลาย (รอเลขบิลคืนพนักงาน)", badgeClass: "bg-purple-100 text-purple-800 border border-purple-300" };
+            }
+          } else {
+            return { code: "DUE_DESTRUCTION", label: "ครบกำหนดทำลาย", badgeClass: "bg-red-100 text-red-800 border border-red-300 font-bold" };
+          }
+        } else {
+          // Not Send Rama 9: waiting for employee return/destruction
+          if (salvageAction === "ทำลาย") {
+            return { code: "DESTROYED", label: "ทำลายซากแล้ว", badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-300" };
+          } else if (salvageAction === "ส่งซากคืนพนักงาน") {
+            if (empBillNo && /^\d{13}$/.test(empBillNo)) {
+              return { code: "RETURNED_TO_EMP", label: "ส่งคืนพนักงานแล้ว", badgeClass: "bg-indigo-100 text-indigo-800 border border-indigo-300" };
+            } else {
+              return { code: "WAITING_EMP_RETURN_BILL", label: "รอส่งคืนพนักงาน/รอทำลาย (รอเลขบิลคืนพนักงาน)", badgeClass: "bg-amber-100 text-amber-800 border border-amber-300 animate-pulse" };
+            }
+          } else {
+            return { code: "WAITING_EMP_RETURN_OR_DESTROY", label: "รอส่งคืนพนักงาน/รอทำลาย", badgeClass: "bg-slate-100 text-slate-800 border border-slate-300" };
+          }
+        }
+      } else {
+        // 2.2 Over condition (> 2,000 Baht)
+        if (isRama9) {
+          // Send Rama 9: Wait for return until scheduled date
+          if (!scheduledReturnDate) {
+            return { code: "WAITING_RETURN_SCHEDULE", label: "รอคืนซาก (รอระบุวันส่งคืน)", badgeClass: "bg-amber-100 text-amber-800 border border-amber-200" };
+          }
+          
+          const sched = new Date(scheduledReturnDate);
+          sched.setHours(0,0,0,0);
+          const today = new Date();
+          today.setHours(0,0,0,0);
+          
+          if (today < sched) {
+            return { code: "WAITING_RETURN_PENDING", label: "รอคืนซาก (ยังไม่ครบกำหนด)", badgeClass: "bg-teal-100 text-teal-800 border border-teal-200" };
+          } else {
+            // Reached/passed scheduled date
+            if (salvageAction === "ทำลาย") {
+              return { code: "DESTROYED", label: "ทำลายซากแล้ว", badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-300" };
+            } else if (salvageAction === "ส่งซากคืนพนักงาน") {
+              if (empBillNo && /^\d{13}$/.test(empBillNo)) {
+                return { code: "RETURNED_TO_EMP", label: "ส่งคืนพนักงานแล้ว", badgeClass: "bg-indigo-100 text-indigo-800 border border-indigo-300" };
+              } else {
+                return { code: "DUE_DESTRUCTION_EMP_PENDING", label: "ครบกำหนดทำลาย (รอเลขบิลคืนพนักงาน)", badgeClass: "bg-purple-100 text-purple-800 border border-purple-300" };
+              }
+            } else {
+              return { code: "DUE_DESTRUCTION", label: "ครบกำหนดทำลาย", badgeClass: "bg-red-100 text-red-800 border border-red-300 font-bold" };
+            }
+          }
+        } else {
+          // Not Send Rama 9: waiting for employee return/destruction
+          if (salvageAction === "ทำลาย") {
+            return { code: "DESTROYED", label: "ทำลายซากแล้ว", badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-300" };
+          } else if (salvageAction === "ส่งซากคืนพนักงาน") {
+            if (empBillNo && /^\d{13}$/.test(empBillNo)) {
+              return { code: "RETURNED_TO_EMP", label: "ส่งคืนพนักงานแล้ว", badgeClass: "bg-indigo-100 text-indigo-800 border border-indigo-300" };
+            } else {
+              return { code: "WAITING_EMP_RETURN_BILL", label: "รอส่งคืนพนักงาน/รอทำลาย (รอเลขบิลคืนพนักงาน)", badgeClass: "bg-amber-100 text-amber-800 border border-amber-300 animate-pulse" };
+            }
+          } else {
+            return { code: "WAITING_EMP_RETURN_OR_DESTROY", label: "รอส่งคืนพนักงาน/รอทำลาย", badgeClass: "bg-slate-100 text-slate-800 border border-slate-300" };
+          }
+        }
+      }
+    }
+
+    // STATE MACHINE: Calculate Return Salvage Age & Status Badge
+    function getReturnStatus(item) {
+      if (!item.docDate) {
+        return { age: null, label: "ไม่ระบุวันที่", badgeClass: "bg-gray-100 text-slate-500" };
+      }
+      
+      const doc = new Date(item.docDate);
+      doc.setHours(0,0,0,0);
+      const today = new Date();
+      today.setHours(0,0,0,0);
+      
+      const diffTime = today.getTime() - doc.getTime();
+      let diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) diffDays = 0; // prevent negative ages for input mistakes
+      
+      if (diffDays >= 1 && diffDays <= 25) {
+        return { age: diffDays, code: "STORE", label: "🟢 จัดเก็บ", badgeClass: "bg-emerald-100 text-emerald-800 border border-emerald-200" };
+      } else if (diffDays >= 26 && diffDays <= 30) {
+        return { age: diffDays, code: "NEAR_DUE", label: "🟡 ใกล้ครบกำหนดทำลาย", badgeClass: "bg-amber-100 text-amber-800 border border-amber-300 animate-pulse" };
+      } else {
+        return { age: diffDays, code: "DUE_DESTRUCTION", label: "🔴 ครบกำหนดทำลาย", badgeClass: "bg-rose-100 text-rose-800 border border-rose-300 font-bold" };
+      }
+    }
+
+    // Update Dashboard counts and charts
+    function updateDashboardData() {
+      // Get filtered claims (Normal only)
+      const claims = getFilteredClaims().filter(c => c.billType === 'Normal');
+      const returns = getFilteredReturns();
+      
+      const totalCases = claims.length;
+      let waitingSalvage = 0;
+      let waitingOverdue = 0;
+      let dueDestruction = 0;
+      let waitingEmpReturn = 0;
+      
+      // Group by DC and status for charts
+      const dcClaimsValue = {};
+      const statusCounts = {
+        "รอติดตามซาก": 0,
+        "รอส่งคืนพนักงาน/รอทำลาย": 0,
+        "รอคืนซาก": 0,
+        "ครบกำหนดทำลาย": 0,
+        "ทำลายซากแล้ว": 0,
+        "ส่งคืนพนักงานแล้ว": 0
+      };
+      
+      claims.forEach(c => {
+        const st = getClaimStatus(c);
+        
+        // Sum counts for cards
+        if (st.code === 'WAITING_SALVAGE' || st.code === 'WAITING_SALVAGE_NEAR_DUE') {
+          waitingSalvage++;
+        } else if (st.code === 'WAITING_SALVAGE_OVERDUE') {
+          waitingSalvage++;
+          waitingOverdue++;
+        } else if (st.code === 'DUE_DESTRUCTION' || st.code === 'DUE_DESTRUCTION_EMP_PENDING') {
+          dueDestruction++;
+        } else if (st.code === 'WAITING_EMP_RETURN_OR_DESTROY' || st.code === 'WAITING_EMP_RETURN_BILL') {
+          waitingEmpReturn++;
+        }
+        
+        // Chart groups
+        // DC chart (DC 1 preferred)
+        const dc = c.dc1 || "ไม่ระบุ DC";
+        dcClaimsValue[dc] = (dcClaimsValue[dc] || 0) + c.claimValue;
+        
+        // Status Chart mapping
+        if (st.code.startsWith('WAITING_SALVAGE')) {
+          statusCounts["รอติดตามซาก"]++;
+        } else if (st.code.startsWith('WAITING_EMP_RETURN')) {
+          statusCounts["รอส่งคืนพนักงาน/รอทำลาย"]++;
+        } else if (st.code.startsWith('WAITING_RETURN')) {
+          statusCounts["รอคืนซาก"]++;
+        } else if (st.code.startsWith('DUE_DESTRUCTION')) {
+          statusCounts["ครบกำหนดทำลาย"]++;
+        } else if (st.code === 'DESTROYED') {
+          statusCounts["ทำลายซากแล้ว"]++;
+        } else if (st.code === 'RETURNED_TO_EMP') {
+          statusCounts["ส่งคืนพนักงานแล้ว"]++;
+        }
+      });
+      
+      // Update DOM
+      document.getElementById('stat-total-cases').textContent = formatNum(totalCases);
+      document.getElementById('stat-waiting-salvage').textContent = formatNum(waitingSalvage);
+      if (waitingOverdue > 0) {
+        document.getElementById('stat-waiting-overdue').textContent = waitingOverdue;
+        document.getElementById('stat-waiting-overdue-container').classList.remove('hidden');
+      } else {
+        document.getElementById('stat-waiting-overdue-container').classList.add('hidden');
+      }
+      document.getElementById('stat-due-destruction').textContent = formatNum(dueDestruction);
+      document.getElementById('stat-waiting-emp-return').textContent = formatNum(waitingEmpReturn);
+      
+      // Return counts
+      const totalReturns = returns.length;
+      // Received is where clearStatus = '01 รับเรื่อง' or billStatusCur = 'CLEAR รับบิลเข้าเคลียร์'
+      const receivedReturns = returns.filter(r => r.clearStatus === '01 รับเรื่อง' || r.billStatusCur === 'CLEAR รับบิลเข้าเคลียร์').length;
+      
+      document.getElementById('stat-return-total').textContent = formatNum(totalReturns);
+      document.getElementById('stat-return-received').textContent = formatNum(receivedReturns);
+      
+      // Render Charts
+      renderCharts(dcClaimsValue, statusCounts);
+    }
+
+    // Render/Update Chart.js charts
+    function renderCharts(dcClaimsValue, statusCounts) {
+      // 1. Bar Chart: Claims by DC
+      const dcLabels = Object.keys(dcClaimsValue);
+      const dcValues = Object.values(dcClaimsValue);
+      
+      if (chart1Instance) chart1Instance.destroy();
+      const ctx1 = document.getElementById('chartClaimsByDc').getContext('2d');
+      chart1Instance = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: dcLabels,
+          datasets: [{
+            label: 'มูลค่าเคลม (บาท)',
+            data: dcValues,
+            backgroundColor: 'rgba(52, 82, 131, 0.8)',
+            borderColor: 'rgba(52, 82, 131, 1)',
+            borderWidth: 1,
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: { font: { family: 'Sarabun' } }
+            },
+            x: {
+              ticks: { font: { family: 'Sarabun' } }
+            }
+          }
+        }
+      });
+
+      // 2. Doughnut Chart: Salvage Status
+      const statusLabels = Object.keys(statusCounts);
+      const statusValues = Object.values(statusCounts);
+      
+      if (chart2Instance) chart2Instance.destroy();
+      const ctx2 = document.getElementById('chartSalvageStatus').getContext('2d');
+      chart2Instance = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: statusLabels,
+          datasets: [{
+            data: statusValues,
+            backgroundColor: [
+              '#38bdf8', // รอติดตามซาก (sky)
+              '#94a3b8', // รอส่งคืนพนักงาน/รอทำลาย (slate)
+              '#f59e0b', // รอคืนซาก (amber)
+              '#f43f5e', // ครบกำหนดทำลาย (rose)
+              '#10b981', // ทำลายซากแล้ว (emerald)
+              '#6366f1'  // ส่งคืนพนักงานแล้ว (indigo)
+            ]
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { font: { family: 'Sarabun', size: 11 } }
+            }
+          }
+        }
+      });
+    }
+
+    // Draw Tab 2: All Master Data Table
+    function drawMasterTable() {
+      // Master view combines both claims and returns for list representation
+      const searchVal = document.getElementById('masterSearchInput').value.trim().toLowerCase();
+      
+      let filtered = [];
+      
+      // Load claims
+      getFilteredClaims().forEach(c => {
+        // Search by bill no or claim no
+        if (searchVal && !c.billNo.toLowerCase().includes(searchVal) && !c.claimNo.toLowerCase().includes(searchVal)) return;
+        
+        const st = getClaimStatus(c);
+        filtered.push({
+          type: 'CLAIM',
+          rowNumber: c.rowNumber,
+          seq: c.seq,
+          claimNo: c.claimNo,
+          billNo: c.billNo,
+          billType: c.billType,
+          dc: c.dc1 || c.dc2 || c.dc3 || "-",
+          date: c.claimApproveDate || c.claimDate || "-",
+          value: c.claimValue,
+          statusLabel: st.label,
+          statusBadge: st.badgeClass
+        });
+      });
+
+      // Load returns
+      getFilteredReturns().forEach(r => {
+        if (searchVal && !r.billNo.toLowerCase().includes(searchVal) && !r.retNo.toLowerCase().includes(searchVal)) return;
+        
+        const st = getReturnStatus(r);
+        filtered.push({
+          type: 'RETURN',
+          rowNumber: r.rowNumber,
+          seq: r.seq,
+          claimNo: r.retNo, // return no instead of claim no
+          billNo: r.billNo,
+          billType: "-",
+          dc: r.incidentDc || r.sourceDc || "-",
+          date: r.docDate || r.billDate || "-",
+          value: r.billValue,
+          statusLabel: st.label,
+          statusBadge: st.badgeClass
+        });
+      });
+
+      // Update count
+      document.getElementById('masterdata-count').textContent = filtered.length + " รายการ";
+
+      const tbody = document.getElementById('masterTableBody');
+      tbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-400">ไม่พบรายการข้อมูลตามเงื่อนไขที่กำหนด</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((item, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+        
+        const badgeSource = item.type === 'CLAIM' 
+          ? '<span class="bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5 rounded font-bold">ซากเคลม</span>' 
+          : '<span class="bg-indigo-100 text-indigo-800 text-[10px] px-1.5 py-0.5 rounded font-bold">ซาก Return</span>';
+
+        const btnManage = item.type === 'CLAIM'
+          ? `<button onclick="openEditClaimModal(${item.rowNumber})" class="text-navy-600 hover:text-navy-950 font-bold flex items-center space-x-1"><i class="fa-solid fa-pen-to-square"></i> <span>แก้ไข</span></button>`
+          : `<span class="text-slate-400">-</span>`;
+
+        tr.innerHTML = `
+          <td class="px-3 py-2.5 text-center font-semibold text-slate-500">${idx + 1}</td>
+          <td class="px-3 py-2.5 font-medium text-slate-900">${item.claimNo || "-"}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-900">${item.billNo}</td>
+          <td class="px-3 py-2.5">${item.billType}</td>
+          <td class="px-3 py-2.5">${item.dc}</td>
+          <td class="px-3 py-2.5">${formatDate(item.date)}</td>
+          <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${formatMoney(item.value)}</td>
+          <td class="px-3 py-2.5 text-center">${badgeSource}</td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${item.statusBadge}">${item.statusLabel}</span></td>
+          <td class="px-3 py-2.5 text-center">${btnManage}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Draw Tab 3: Claims Salvage Table
+    function drawClaimsTable() {
+      const searchVal = document.getElementById('claimsSearchInput').value.trim().toLowerCase();
+      // Filter only claims that are normal
+      let filtered = getFilteredClaims().filter(c => c.billType === 'Normal');
+
+      if (searchVal) {
+        filtered = filtered.filter(c => c.billNo.toLowerCase().includes(searchVal) || c.claimNo.toLowerCase().includes(searchVal));
+      }
+
+      document.getElementById('claims-count').textContent = filtered.length + " รายการ";
+
+      const tbody = document.getElementById('claimsTableBody');
+      tbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400">ไม่พบรายการซากเคลมตามเงื่อนไข</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((c, idx) => {
+        const st = getClaimStatus(c);
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+        
+        let billReceivedStr = "-";
+        if (c.billReceived) {
+          billReceivedStr = `<div class="font-semibold text-slate-900">${c.billReceived}</div>`;
+          if (c.dateReceived) {
+            billReceivedStr += `<div class="text-[10px] text-slate-500">${formatDate(c.dateReceived)}</div>`;
+          }
+        }
+        
+        tr.innerHTML = `
+          <td class="px-3 py-2.5 text-center font-semibold text-slate-500">${idx + 1}</td>
+          <td class="px-3 py-2.5 font-medium text-slate-900">${c.claimNo}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-900">${c.billNo}</td>
+          <td class="px-3 py-2.5">${formatDate(c.claimApproveDate || c.claimDate)}</td>
+          <td class="px-3 py-2.5 text-right font-semibold text-slate-800">${formatMoney(c.claimValue)}</td>
+          <td class="px-3 py-2.5">${c.deductDoc || "-"}</td>
+          <td class="px-3 py-2.5">${billReceivedStr}</td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${st.badgeClass}">${st.label}</span></td>
+          <td class="px-3 py-2.5 text-center">
+            <button onclick="openEditClaimModal(${c.rowNumber})" class="bg-navy-800 hover:bg-navy-700 text-white text-xs px-2.5 py-1 rounded shadow flex items-center justify-center space-x-1 mx-auto transition">
+              <i class="fa-solid fa-pen-to-square"></i>
+              <span>จัดการ</span>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Draw Tab 4: Returns Table
+    function drawReturnsTable() {
+      const searchVal = document.getElementById('returnsSearchInput').value.trim().toLowerCase();
+      let filtered = getFilteredReturns();
+
+      if (searchVal) {
+        filtered = filtered.filter(r => r.billNo.toLowerCase().includes(searchVal) || r.retNo.toLowerCase().includes(searchVal));
+      }
+
+      document.getElementById('returns-count').textContent = filtered.length + " รายการ";
+
+      const tbody = document.getElementById('returnsTableBody');
+      tbody.innerHTML = "";
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">ไม่พบรายการซาก Return ตามเงื่อนไข</td></tr>`;
+        return;
+      }
+
+      filtered.forEach((r, idx) => {
+        const st = getReturnStatus(r);
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+        
+        let problemStr = "-";
+        if (r.mainProblem) {
+          problemStr = `<div class="font-medium text-slate-800">${r.mainProblem}</div>`;
+          if (r.subProblem) {
+            problemStr += `<div class="text-[10px] text-slate-500">${r.subProblem}</div>`;
+          }
+        }
+        
+        let dateStr = "-";
+        if (r.docDate) {
+          dateStr = `<div class="font-semibold text-slate-900">${formatDate(r.docDate)}</div>`;
+          if (r.billDate) {
+            dateStr += `<div class="text-[10px] text-slate-500">บิล: ${formatDate(r.billDate)}</div>`;
+          }
+        }
+
+        tr.innerHTML = `
+          <td class="px-3 py-2.5 text-center font-semibold text-slate-500">${idx + 1}</td>
+          <td class="px-3 py-2.5">${r.retNo || "-"}</td>
+          <td class="px-3 py-2.5 font-semibold text-slate-900">${r.billNo}</td>
+          <td class="px-3 py-2.5">${problemStr}</td>
+          <td class="px-3 py-2.5">${r.incidentDc || r.sourceDc || "-"}</td>
+          <td class="px-3 py-2.5">${dateStr}</td>
+          <td class="px-3 py-2.5 text-center font-bold text-slate-700">${st.age !== null ? st.age : "-"}</td>
+          <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${st.badgeClass}">${st.label}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Switch Tabs
+    function switchTab(tabId) {
+      window.currentTab = tabId;
+      
+      // Tabs styling
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.className = "nav-tab py-4 px-1 border-b-2 border-transparent font-medium text-sm text-slate-500 hover:text-navy-700 hover:border-slate-300 flex items-center space-x-2 whitespace-nowrap transition-all";
+      });
+      document.getElementById('tabBtn-' + tabId).className = "nav-tab active py-4 px-1 border-b-2 border-navy-700 font-semibold text-sm text-navy-800 flex items-center space-x-2 whitespace-nowrap transition-all";
+      
+      // View visibility
+      document.querySelectorAll('.tab-view').forEach(view => {
+        view.classList.add('hidden');
+      });
+      document.getElementById('view-' + tabId).classList.remove('hidden');
+    }
+
+    // Input Validation (For 13-digit numbers)
+    function validateBillInput(inputId, errorSpanId) {
+      const input = document.getElementById(inputId);
+      const error = document.getElementById(errorSpanId);
+      // Remove non-digits
+      input.value = input.value.replace(/\D/g, '');
+      
+      if (input.value.length > 0 && input.value.length < 13) {
+        error.classList.remove('hidden');
+      } else {
+        error.classList.add('hidden');
+      }
+    }
+
+    // Modal Edit Form Handlers
+    function openEditClaimModal(rowNumber) {
+      const claim = window.appData.claims.find(c => c.rowNumber === rowNumber);
+      if (!claim) return;
+      
+      // Populate fields
+      document.getElementById('editRowNumber').value = rowNumber;
+      document.getElementById('editClaimNo').textContent = claim.claimNo;
+      document.getElementById('editBillNo').textContent = claim.billNo;
+      document.getElementById('editApproveDate').textContent = formatDate(claim.claimApproveDate || claim.claimDate);
+      document.getElementById('editClaimValue').textContent = formatMoney(claim.claimValue) + " บาท";
+      document.getElementById('editDeductDoc').textContent = claim.deductDoc || "-";
+      
+      // Populate Form inputs
+      document.getElementById('formDateReceived').value = claim.dateReceived || "";
+      document.getElementById('formBillReceived').value = claim.billReceived || "";
+      document.getElementById('formScheduledReturnDate').value = claim.scheduledReturnDate || "";
+      document.getElementById('formSalvageAction').value = claim.salvageAction || "";
+      document.getElementById('formEmpBillNo').value = claim.empBillNo || "";
+      
+      // Clear errors
+      document.getElementById('billReceivedError').classList.add('hidden');
+      document.getElementById('empBillError').classList.add('hidden');
+      
+      // Dynamically display fields depending on conditions
+      updateFormFields(claim);
+      
+      // Display Modal
+      document.getElementById('editClaimModal').classList.remove('hidden');
+    }
+
+    function closeClaimModal() {
+      document.getElementById('editClaimModal').classList.add('hidden');
+    }
+
+    // Handle Form display fields dynamically
+    function updateFormFields(claim) {
+      const value = claim.claimValue;
+      const isRama9 = (claim.deductDoc === "ส่งพระราม 9");
+      
+      // Show/Hide scheduled date for values > 2000 and sending Rama 9
+      const scheduledContainer = document.getElementById('formScheduledReturnContainer');
+      if (value > 2000 && isRama9) {
+        scheduledContainer.classList.remove('hidden');
+      } else {
+        scheduledContainer.classList.add('hidden');
+      }
+      
+      // Action/Disposal Section is shown if received bill is entered
+      const disposalContainer = document.getElementById('formDisposalContainer');
+      disposalContainer.classList.remove('hidden'); // keep it visible so user knows they can select it
+      
+      toggleEmpBillInput();
+      updateFormStatusPreview();
+    }
+
+    function toggleEmpBillInput() {
+      const action = document.getElementById('formSalvageAction').value;
+      const empBillContainer = document.getElementById('formEmpBillContainer');
+      if (action === "ส่งซากคืนพนักงาน") {
+        empBillContainer.classList.remove('hidden');
+      } else {
+        empBillContainer.classList.add('hidden');
+      }
+    }
+
+    // Live status preview in Modal
+    function updateFormStatusPreview() {
+      const rowNum = parseInt(document.getElementById('editRowNumber').value);
+      if (isNaN(rowNum)) return;
+      
+      const claim = window.appData.claims.find(c => c.rowNumber === rowNum);
+      if (!claim) return;
+      
+      // Construct a mock claim object from current inputs
+      const mockClaim = Object.assign({}, claim, {
+        dateReceived: document.getElementById('formDateReceived').value,
+        billReceived: document.getElementById('formBillReceived').value,
+        scheduledReturnDate: document.getElementById('formScheduledReturnDate').value,
+        salvageAction: document.getElementById('formSalvageAction').value,
+        empBillNo: document.getElementById('formEmpBillNo').value
+      });
+      
+      const st = getClaimStatus(mockClaim);
+      const labelSpan = document.getElementById('formStatusPreviewLabel');
+      labelSpan.textContent = st.label;
+      labelSpan.className = "underline font-bold " + st.badgeClass.split(' ').pop();
+    }
+
+    // Submit updates to Apps Script
+    function submitClaimUpdate(event) {
+      event.preventDefault();
+      
+      const rowNumber = parseInt(document.getElementById('editRowNumber').value);
+      const billReceived = document.getElementById('formBillReceived').value;
+      const dateReceived = document.getElementById('formDateReceived').value;
+      const scheduledReturnDate = document.getElementById('formScheduledReturnDate').value;
+      const salvageAction = document.getElementById('formSalvageAction').value;
+      const empBillNo = document.getElementById('formEmpBillNo').value;
+      
+      // Confirm Validation
+      if (billReceived && billReceived.length !== 13) {
+        document.getElementById('billReceivedError').classList.remove('hidden');
+        alert("กรุณากรอกเลขที่บิลรับกลับให้ถูกต้อง (13 หลัก)");
+        return;
+      }
+      if (salvageAction === "ส่งซากคืนพนักงาน" && empBillNo.length !== 13) {
+        document.getElementById('empBillError').classList.remove('hidden');
+        alert("กรุณากรอกเลขที่บิลส่งคืนพนักงานให้ถูกต้อง (13 หลัก)");
+        return;
+      }
+      
+      // Construct mock to calculate final status to write back
+      const claim = window.appData.claims.find(c => c.rowNumber === rowNumber);
+      const mockClaim = Object.assign({}, claim, {
+        dateReceived,
+        billReceived,
+        scheduledReturnDate,
+        salvageAction,
+        empBillNo
+      });
+      const st = getClaimStatus(mockClaim);
+      
+      const updateData = {
+        salvageStatus: st.label,
+        dateReceived: dateReceived,
+        billReceived: billReceived,
+        scheduledReturnDate: scheduledReturnDate,
+        salvageAction: salvageAction,
+        empBillNo: empBillNo
+      };
+      
+      showLoading(true);
+      closeClaimModal();
+      
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onSaveSuccess)
+          .withFailureHandler(onSaveError)
+          .updateClaimRow(rowNumber, updateData);
+      } else {
+        // Mock save
+        setTimeout(() => {
+          // Update local data
+          const idx = window.appData.claims.findIndex(c => c.rowNumber === rowNumber);
+          if (idx !== -1) {
+            window.appData.claims[idx] = Object.assign({}, window.appData.claims[idx], updateData);
+          }
+          onSaveSuccess({ success: true });
+        }, 1000);
+      }
+    }
+
+    function onSaveSuccess(response) {
+      showLoading(false);
+      if (response && response.success) {
+        alert("บันทึกข้อมูลเรียบร้อยแล้ว");
+        // Reload data to ensure everything is synchronized with Google Sheets
+        reloadData();
+      } else {
+        alert("เกิดข้อผิดพลาดในการบันทึกข้อมูล: " + (response ? response.error : "ไม่มีการตอบสนอง"));
+      }
+    }
+
+    function onSaveError(error) {
+      showLoading(false);
+      alert("ไม่สามารถบันทึกข้อมูลไปยัง Google Sheets: " + (error.message || error));
+    }
+
+    // GLOBAL SEARCH SYSTEM (Real-time and Search Desk)
+    function triggerDeskSearch() {
+      const val = document.getElementById('deskSearchInput').value.trim();
+      executeGlobalSearch(val);
+    }
+    
+    function triggerGlobalSearch() {
+      const val = document.getElementById('globalSearchInput').value.trim();
+      executeGlobalSearch(val);
+    }
+
+    function executeGlobalSearch(billNo) {
+      if (!billNo) {
+        alert("กรุณากรอกเลขที่บิลที่ต้องการค้นหา");
+        return;
+      }
+      
+      // Search in claims (sheet DATA)
+      const matchedClaims = window.appData.claims.filter(c => c.billNo === billNo);
+      // Search in returns (sheet ซาก Return)
+      const matchedReturns = window.appData.returns.filter(r => r.billNo === billNo);
+      
+      const modal = document.getElementById('globalSearchModal');
+      const content = document.getElementById('globalSearchResultContent');
+      content.innerHTML = "";
+      
+      if (matchedClaims.length === 0 && matchedReturns.length === 0) {
+        content.innerHTML = `
+          <div class="text-center py-8 text-slate-400 space-y-2">
+            <i class="fa-solid fa-face-frown text-4xl text-slate-300"></i>
+            <p class="font-bold text-sm">ไม่พบเลขที่บิล "${billNo}" ในระบบ</p>
+            <p class="text-xs">กรุณาตรวจสอบเลขที่บิลอีกครั้ง หรือลองค้นหาบิลอื่น</p>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        return;
+      }
+      
+      // Render matches
+      let html = `<div class="space-y-6">`;
+      
+      // Claims matches
+      if (matchedClaims.length > 0) {
+        html += `
+          <div>
+            <div class="flex items-center space-x-2 border-b border-blue-200 pb-2 mb-3">
+              <span class="bg-blue-600 text-white font-bold text-[10px] px-2 py-0.5 rounded">ซากเคลม (ชีท DATA)</span>
+              <span class="text-slate-500 font-semibold text-xs">พบ ${matchedClaims.length} เคส</span>
+            </div>
+        `;
+        
+        matchedClaims.forEach(c => {
+          const st = getClaimStatus(c);
+          html += `
+            <div class="bg-blue-50/50 border border-blue-100 rounded-xl p-4 space-y-3 mb-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="font-bold text-slate-800">เลขที่เคลม: ${c.claimNo}</span>
+                  <span class="text-slate-400 ml-2">| ประเภทบิล: ${c.billType}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${st.badgeClass}">${st.label}</span>
+              </div>
+              
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-[11px] text-slate-600">
+                <div>
+                  <p class="text-slate-400">ผู้ส่งต้นทาง</p>
+                  <p class="font-medium text-slate-800">${c.sender || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">DC ที่ทำให้เกิดเหตุ</p>
+                  <p class="font-medium text-slate-800">${c.dc1 || c.dc2 || c.dc3 || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">มูลค่ายืนยันเคลม</p>
+                  <p class="font-bold text-navy-800">${formatMoney(c.claimValue)} บาท</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">เอกสารหักเงิน</p>
+                  <p class="font-medium text-slate-800">${c.deductDoc || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">บิลรับกลับ / วันรับกลับ</p>
+                  <p class="font-medium text-slate-800">${c.billReceived || "-"} (${c.dateReceived ? formatDate(c.dateReceived) : "-"})</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">การจัดการซาก</p>
+                  <p class="font-medium text-slate-800">${c.salvageAction || "-"} ${c.empBillNo ? `(บิล: ${c.empBillNo})` : ""}</p>
+                </div>
+              </div>
+              
+              <div class="flex justify-end pt-2">
+                <button onclick="closeGlobalSearchModal(); openEditClaimModal(${c.rowNumber});" 
+                        class="bg-navy-800 hover:bg-navy-700 text-white text-[11px] font-bold px-3 py-1.5 rounded flex items-center space-x-1 shadow transition">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                  <span>บันทึก/แก้ไข ข้อมูลซากนี้</span>
+                </button>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+      
+      // Return matches
+      if (matchedReturns.length > 0) {
+        html += `
+          <div>
+            <div class="flex items-center space-x-2 border-b border-indigo-200 pb-2 mb-3">
+              <span class="bg-indigo-600 text-white font-bold text-[10px] px-2 py-0.5 rounded">ซาก Return (ชีท ซาก Return)</span>
+              <span class="text-slate-500 font-semibold text-xs">พบ ${matchedReturns.length} เคส</span>
+            </div>
+        `;
+        
+        matchedReturns.forEach(r => {
+          const st = getReturnStatus(r);
+          html += `
+            <div class="bg-indigo-50/50 border border-indigo-100 rounded-xl p-4 space-y-3 mb-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="font-bold text-slate-800">เลขที่นำฝาก: ${r.retNo || "-"}</span>
+                  <span class="text-slate-400 ml-2">| DC เกิดเหตุ: ${r.incidentDc || "-"}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${st.badgeClass}">${st.label} (อายุ ${st.age} วัน)</span>
+              </div>
+              
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-[11px] text-slate-600">
+                <div>
+                  <p class="text-slate-400">วันที่เอกสาร / วันที่บิล</p>
+                  <p class="font-medium text-slate-800">${formatDate(r.docDate)} / ${formatDate(r.billDate)}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">ปัญหาหลัก</p>
+                  <p class="font-medium text-slate-800">${r.mainProblem || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">ปัญหาย่อย</p>
+                  <p class="font-medium text-slate-800">${r.subProblem || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">มูลค่าบิลสินค้า</p>
+                  <p class="font-bold text-navy-800">${formatMoney(r.billValue)} บาท</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">สถานะเคลียร์</p>
+                  <p class="font-medium text-slate-800">${r.clearStatus || "-"}</p>
+                </div>
+                <div>
+                  <p class="text-slate-400">สถานะบิลปัจจุบัน</p>
+                  <p class="font-medium text-slate-800">${r.billStatusCur || "-"}</p>
+                </div>
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      }
+      
+      html += `</div>`;
+      content.innerHTML = html;
+      modal.classList.remove('hidden');
+    }
+
+    function closeGlobalSearchModal() {
+      document.getElementById('globalSearchModal').classList.add('hidden');
+    }
+
+    // EXPORT TO EXCEL & CSV
+    function exportTable(tableType, formatType) {
+      let dataToExport = [];
+      let filename = "";
+      
+      if (tableType === 'master') {
+        filename = "รายละเอียดงานทั้งหมด_MasterData";
+        // Combine filtered claims and returns into structured output
+        getFilteredClaims().forEach((c, i) => {
+          const st = getClaimStatus(c);
+          dataToExport.push({
+            "ลำดับ": i + 1,
+            "แหล่งที่มา": "ซากเคลม",
+            "เลขที่เคลม": c.claimNo,
+            "เลขที่บิล": c.billNo,
+            "ประเภทบิล": c.billType,
+            "DC Incident": c.dc1 || c.dc2 || c.dc3 || "",
+            "วันที่พิจารณาเคลม/วันที่เอกสาร": c.claimApproveDate || c.claimDate || "",
+            "มูลค่ายืนยัน (บาท)": c.claimValue,
+            "เอกสารหักเงิน": c.deductDoc || "",
+            "สถานะซาก": st.label
+          });
+        });
+        
+        getFilteredReturns().forEach((r, i) => {
+          const st = getReturnStatus(r);
+          dataToExport.push({
+            "ลำดับ": i + 1,
+            "แหล่งที่มา": "ซาก Return",
+            "เลขที่เคลม": r.retNo || "",
+            "เลขที่บิล": r.billNo,
+            "ประเภทบิล": "-",
+            "DC Incident": r.incidentDc || r.sourceDc || "",
+            "วันที่พิจารณาเคลม/วันที่เอกสาร": r.docDate || r.billDate || "",
+            "มูลค่ายืนยัน (บาท)": r.billValue,
+            "เอกสารหักเงิน": "-",
+            "สถานะซาก": st.label + " (อายุ " + st.age + " วัน)"
+          });
+        });
+        
+      } else if (tableType === 'claims') {
+        filename = "รายละเอียดซากเคลม_ClaimsSalvage";
+        getFilteredClaims().filter(c => c.billType === 'Normal').forEach((c, i) => {
+          const st = getClaimStatus(c);
+          dataToExport.push({
+            "ลำดับ": i + 1,
+            "เลขที่เคลม": c.claimNo,
+            "เลขที่บิล": c.billNo,
+            "วันที่แจ้ง": c.claimDate,
+            "วันที่พิจารณาเคลม": c.claimApproveDate,
+            "มูลค่ายืนยันเคลม (บาท)": c.claimValue,
+            "ผู้ส่ง": c.sender,
+            "DC 1": c.dc1,
+            "DC 2": c.dc2,
+            "DC 3": c.dc3,
+            "เอกสารหักเงิน": c.deductDoc,
+            "เลขบิลรับกลับ": c.billReceived,
+            "วันที่รับกลับ": c.dateReceived,
+            "กำหนดคืนซาก": c.scheduledReturnDate,
+            "การจัดการซาก": c.salvageAction,
+            "เลขบิลส่งคืนพนักงาน": c.empBillNo,
+            "สถานะซาก": st.label
+          });
+        });
+        
+      } else if (tableType === 'returns') {
+        filename = "รายละเอียดซากReturn_ReturnsSalvage";
+        getFilteredReturns().forEach((r, i) => {
+          const st = getReturnStatus(r);
+          dataToExport.push({
+            "ลำดับ": i + 1,
+            "เลขที่นำฝาก": r.retNo,
+            "เลขที่บิล": r.billNo,
+            "วันที่บิล": r.billDate,
+            "วันที่เอกสาร": r.docDate,
+            "ปัญหาหลัก": r.mainProblem,
+            "ปัญหาย่อย": r.subProblem,
+            "DC เกิดเหตุ": r.incidentDc,
+            "มูลค่าสินค้าเสียหาย": r.damageValue,
+            "มูลค่าบิล": r.billValue,
+            "อายุซาก (วัน)": st.age,
+            "สถานะ": st.label
+          });
+        });
+      }
+      
+      if (dataToExport.length === 0) {
+        alert("ไม่มีข้อมูลสำหรับส่งออก");
+        return;
+      }
+      
+      if (formatType === 'xlsx') {
+        // Excel Export
+        const ws = XLSX.utils.json_to_sheet(dataToExport);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
+        XLSX.writeFile(wb, filename + "_" + new Date().toISOString().slice(0, 10) + ".xlsx");
+      } else if (formatType === 'csv') {
+        // CSV Export
+        exportToCSV(dataToExport, filename + "_" + new Date().toISOString().slice(0, 10));
+      }
+    }
+
+    function exportToCSV(data, filename) {
+      let csvContent = "\uFEFF"; // UTF-8 BOM
+      const headers = Object.keys(data[0]);
+      csvContent += headers.join(",") + "\n";
+      
+      data.forEach(row => {
+        const line = headers.map(header => {
+          let val = row[header] === null || row[header] === undefined ? "" : String(row[header]);
+          val = val.replace(/"/g, '""');
+          if (val.search(/("|,|\n)/g) >= 0) {
+            val = '"' + val + '"';
+          }
+          return val;
+        }).join(",");
+        csvContent += line + "\n";
+      });
+      
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.setAttribute("download", filename + ".csv");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // UTILITIES & FORMATTERS
+    function showLoading(visible) {
+      const overlay = document.getElementById('loadingOverlay');
+      if (visible) {
+        overlay.classList.remove('hidden');
+      } else {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function formatNum(num) {
+      return num.toLocaleString();
+    }
+
+    function formatMoney(num) {
+      if (num === null || num === undefined) return "0.00";
+      return num.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr || dateStr === "-") return "-";
+      try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return dateStr;
+        // Format as DD/MM/YYYY
+        const dd = ("0" + d.getDate()).slice(-2);
+        const mm = ("0" + (d.getMonth() + 1)).slice(-2);
+        const yyyy = d.getFullYear() + 543; // Display as Buddhist Era year
+        return dd + "/" + mm + "/" + yyyy;
+      } catch (e) {
+        return dateStr;
+      }
+    }
+
+    // LOCAL MOCKUP SIMULATION (For testing and offline mode)
+    function simulateMockupData() {
+      const mockDcs = ["CDC บางนา", "DC เชียงใหม่", "DC ฉะเชิงเทรา", "DC นครศรีธรรมราช", "DC ขอนแก่น", "DC พุทธมณฑลสาย 3", "DC มุกดาหาร"];
+      const mockClaims = [
+        {
+          rowNumber: 3, seq: 1, claimNo: "2006902000504", claimDate: "2026-02-06", billNo: "6942601167352", billDate: "2026-01-30",
+          damageType: "11 สินค้าสูญหาย ทั้งหมด", customerType: "เครดิต", billType: "Normal", sender: "บริษัท ส.หวังเจริญมอเตอร์ จำกัด",
+          inspector: "ชิดชนก", stdSummary: "สำเร็จ", dc1: "CDC บางนา", dc2: "", dc3: "", responsible: "พนักงานบริษัท",
+          evaluator: "ชิดชนก", deductDoc: "ส่งพระราม 9", approver: "จิดาภา", claimApproveDate: "2026-06-10", claimApproveStatus: "สำเร็จ",
+          claimValue: 29960.00, pendingReason: "ไม่ยอมรับเงื่อนไข",
+          salvageStatus: "", dateReceived: "", billReceived: "", scheduledReturnDate: "", salvageAction: "", empBillNo: ""
+        },
+        {
+          rowNumber: 4, seq: 2, claimNo: "2006902002003", claimDate: "2026-02-16", billNo: "6912602133403", billDate: "2026-02-12",
+          damageType: "01 สินค้าเสียหาย", customerType: "เครดิต", billType: "Normal", sender: "บริษัท เดอะซิกเนเจอร์ แบรนด์ จำกัด",
+          inspector: "จิดาภา", stdSummary: "แก้ไข", dc1: "DC เชียงใหม่", dc2: "", dc3: "", responsible: "",
+          evaluator: "ชิดชนก", deductDoc: "ค้างรับทั้งหมด", approver: "จิดาภา", claimApproveDate: "", claimApproveStatus: "ค้างพิจารณา",
+          claimValue: 1500.00, pendingReason: "",
+          salvageStatus: "", dateReceived: "", billReceived: "", scheduledReturnDate: "", salvageAction: "", empBillNo: ""
+        },
+        {
+          rowNumber: 5, seq: 3, claimNo: "2006902002058", claimDate: "2026-02-16", billNo: "6912601194580", billDate: "2026-01-21",
+          damageType: "10 สินค้าสูญหาย บางส่วน", customerType: "เครดิต", billType: "Normal", sender: "บริษัท ออฟฟิศเมท โลจิสติกส์ จำกัด",
+          inspector: "ชิดชนก", stdSummary: "ส่งข้อมูล", dc1: "CDC บางนา", dc2: "", dc3: "", responsible: "พนักงานบริษัท",
+          evaluator: "ชิดชนก", deductDoc: "ส่งพระราม 9", approver: "จิดาภา", claimApproveDate: "2026-08-20", claimApproveStatus: "สำเร็จ",
+          claimValue: 11056.00, pendingReason: "",
+          salvageStatus: "", dateReceived: "", billReceived: "", scheduledReturnDate: "", salvageAction: "", empBillNo: ""
+        },
+        {
+          rowNumber: 6, seq: 4, claimNo: "2006903001319", claimDate: "2026-03-13", billNo: "1502603032475", billDate: "2026-03-04",
+          damageType: "11 สินค้าสูญหาย ทั้งหมด", customerType: "เงินสด", billType: "Normal", sender: "YOUR-ARE กาแฟขุนช่างเคี่ยน",
+          inspector: "ธนิดา", stdSummary: "ส่งข้อมูล", dc1: "DC เชียงใหม่", dc2: "", dc3: "", responsible: "",
+          evaluator: "สิริรัตน์", deductDoc: "ค้างรับทั้งหมด", approver: "ธนิดา", claimApproveDate: "", claimApproveStatus: "ค้างพิจารณา",
+          claimValue: 0.00, pendingReason: "ลูกค้าต้องการสินค้าคืนเท่านั้น",
+          salvageStatus: "", dateReceived: "", billReceived: "", scheduledReturnDate: "", salvageAction: "", empBillNo: ""
+        },
+        {
+          rowNumber: 7, seq: 5, claimNo: "2006903002002", claimDate: "2026-03-21", billNo: "1502603171235", billDate: "2026-03-19",
+          damageType: "01 สินค้าเสียหาย", customerType: "เงินสด", billType: "Cold Chain", sender: "ธนาภรณ์ ไพรัตน์",
+          inspector: "ธนิดา", stdSummary: "ส่งข้อมูล", dc1: "DC เชียงใหม่", dc2: "", dc3: "", responsible: "",
+          evaluator: "สิริรัตน์", deductDoc: "ค้างรับทั้งหมด", approver: "ธนิดา", claimApproveDate: "2026-07-07", claimApproveStatus: "สำเร็จ",
+          claimValue: 2000.00, pendingReason: "เคส สคบ.",
+          salvageStatus: "", dateReceived: "", billReceived: "", scheduledReturnDate: "", salvageAction: "", empBillNo: ""
+        }
+      ];
+      
+      const mockReturns = [
+        {
+          rowNumber: 2, seq: 1, retNo: "6916907002464", billNo: "4812606054976", billDate: "2026-06-29",
+          paymentType: "02 เงินสด", clearStatus: "01 รับเรื่อง", docDate: "2026-07-07", compensationDate: "",
+          compensationType: "", depositNo: "", bankCode: "", claimOutDate: "", claimDuration: 0, pendingDuration: 0,
+          mainProblem: "03 สินค้าส่งกลับส่วนกลาง (จัดเก็บ)", subProblem: "0301 ไม่สามารถติดต่อลูกค้าต้นทางและปลายทางได้",
+          carCode: "", insuranceClaimNo: "", accidentPoint: "01 บนลานต้นทาง", billValue: 2527.00, damageValue: 0.00,
+          actualCompensation: 0.00, salvageStatus: "", responsibility: "", hrDeductNo: "", productType: "999 อื่น ๆ",
+          senderCompany: "คุณธนา ลีละพันธุ", receiverCompany: "คุณธนา ลีละพันธุ", claimant: "", productDetails: "ตู้เซฟ",
+          productQty: 1.0, unit: "กล่อง", sourceDc: "481 DC นครศรีธรรมราช", destDc: "691 CDC บางนา",
+          incidentDc: "691 CDC บางนา", region: "691 บางนา", customerNotifiedUnit: "01 Call center",
+          billStatus: "033 สินค้าถึง DC ปลายทาง (ลูกค้ารับเอง)", causeDetails: "", billStatusCur: "CLEAR รับบิลเข้าเคลียร์", notes: ""
+        },
+        {
+          rowNumber: 3, seq: 2, retNo: "6916907004079", billNo: "2402606068787", billDate: "2026-06-29",
+          paymentType: "02 เงินสด", clearStatus: "01 รับเรื่อง", docDate: "2026-08-10", compensationDate: "",
+          compensationType: "", depositNo: "", bankCode: "", claimOutDate: "", claimDuration: 0, pendingDuration: 0,
+          mainProblem: "03 สินค้าส่งกลับส่วนกลาง (จัดเก็บ)", subProblem: "0301 ไม่สามารถติดต่อลูกค้าต้นทางและปลายทางได้",
+          carCode: "", insuranceClaimNo: "", accidentPoint: "03 บนลานปลายทาง", billValue: 48.00, damageValue: 0.00,
+          actualCompensation: 0.00, salvageStatus: "", responsibility: "", hrDeductNo: "", productType: "000 ยังไม่ระบุ",
+          senderCompany: "บริษัท พันธ์ทวีคอร์ปอเรชั่น จำกัด", receiverCompany: "ศักดิ์ชัย ศรีโพธิ์", claimant: "", productDetails: "",
+          productQty: 0.0, unit: "", sourceDc: "240 DC ขอนแก่น", destDc: "150 DC เชียงใหม่",
+          incidentDc: "691 CDC บางนา", region: "691 บางนา", customerNotifiedUnit: "02 DC",
+          billStatus: "05101031 สินค้ารอกระจาย (ส่งไม่ได้ครั้งที่ 1)", causeDetails: "ติดต่อปลายทางไม่ได้", billStatusCur: "CLEAR รับบิลเข้าเคลียร์", notes: ""
+        }
+      ];
+
+      onDataLoaded({
+        success: true,
+        claims: mockClaims,
+        returns: mockReturns,
+        dcs: mockDcs
+      });
+    }
+  </script>
+</body>
+</html>
